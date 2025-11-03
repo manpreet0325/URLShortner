@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Shortener</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen p-4">
+    <!-- Navigation -->
+    <nav class="max-w-6xl mx-auto mb-8 flex justify-between items-center">
+        <h1 class="text-2xl font-bold text-gray-800">URL Shortener</h1>
+        <button onclick="showDashboard()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition">
+            Dashboard
+        </button>
+    </nav>
+
+    <!-- Main Content -->
+    <div id="mainContent" class="max-w-2xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="text-4xl font-bold text-gray-800 mb-2">Shorten Your URLs</h2>
+            <p class="text-gray-600">Transform your long URLs into short, shareable links</p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-xl p-8">
+            <div class="mb-6">
+                <label for="longUrl" class="block text-sm font-medium text-gray-700 mb-2">
+                    Enter your long URL
+                </label>
+                <div class="flex gap-3">
+                    <input 
+                        type="url" 
+                        id="longUrl" 
+                        placeholder="https://example.com/very/long/url/here"
+                        class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition"
+                    />
+                    <button 
+                        onclick="shortenUrl()"
+                        class="px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors shadow-md hover:shadow-lg"
+                    >
+                        Shorten
+                    </button>
+                </div>
+                <p id="errorMsg" class="text-red-500 text-sm mt-2 hidden"></p>
+            </div>
+
+            <div id="outputSection" class="hidden">
+                <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        Your shortened URL
+                    </label>
+                    <div class="flex gap-3 items-center">
+                        <input 
+                            type="text" 
+                            id="shortUrl" 
+                            readonly
+                            class="flex-1 px-4 py-3 bg-white border border-green-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none"
+                        />
+                        <button 
+                            onclick="copyToClipboard()"
+                            class="px-6 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-md hover:shadow-lg"
+                        >
+                            Copy
+                        </button>
+                    </div>
+                    <p id="copyMsg" class="text-green-600 text-sm mt-2 hidden">✓ Copied to clipboard!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboardContent" class="max-w-6xl mx-auto hidden">
+        <div class="mb-8 flex justify-between items-center">
+            <h2 class="text-3xl font-bold text-gray-800">Analytics Dashboard</h2>
+            <button onclick="showMain()" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition">
+                Back to Shortener
+            </button>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="text-sm text-gray-600 mb-2">Total URLs</div>
+                <div class="text-3xl font-bold text-indigo-600" id="totalUrls">0</div>
+            </div>
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="text-sm text-gray-600 mb-2">Total Clicks</div>
+                <div class="text-3xl font-bold text-green-600" id="totalClicks">0</div>
+            </div>
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <div class="text-sm text-gray-600 mb-2">Average Clicks</div>
+                <div class="text-3xl font-bold text-purple-600" id="avgClicks">0</div>
+            </div>
+        </div>
+
+        <!-- URLs Table -->
+        <div class="bg-white rounded-xl shadow-lg p-6">
+            <h3 class="text-xl font-bold text-gray-800 mb-4">All URLs</h3>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b">
+                            <th class="text-left py-3 px-4 text-sm font-semibold text-gray-700">Original URL</th>
+                            <th class="text-left py-3 px-4 text-sm font-semibold text-gray-700">Short Code</th>
+                            <th class="text-left py-3 px-4 text-sm font-semibold text-gray-700">Clicks</th>
+                            <th class="text-left py-3 px-4 text-sm font-semibold text-gray-700">Created</th>
+                            <th class="text-left py-3 px-4 text-sm font-semibold text-gray-700">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="urlsTableBody">
+                        <tr>
+                            <td colspan="5" class="text-center py-8 text-gray-500">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+
+        async function shortenUrl() {
+            const longUrl = document.getElementById('longUrl').value.trim();
+            const errorMsg = document.getElementById('errorMsg');
+            const outputSection = document.getElementById('outputSection');
+            const shortUrlInput = document.getElementById('shortUrl');
+            const copyMsg = document.getElementById('copyMsg');
+
+            errorMsg.classList.add('hidden');
+            copyMsg.classList.add('hidden');
+
+            if (!longUrl) {
+                errorMsg.textContent = 'Please enter a URL';
+                errorMsg.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                new URL(longUrl);
+            } catch (e) {
+                errorMsg.textContent = 'Please enter a valid URL (including http:// or https://)';
+                errorMsg.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/shorten`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ url: longUrl })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    shortUrlInput.value = data.shortUrl;
+                    outputSection.classList.remove('hidden');
+                } else {
+                    errorMsg.textContent = data.error || 'Failed to shorten URL';
+                    errorMsg.classList.remove('hidden');
+                }
+            } catch (error) {
+                errorMsg.textContent = 'Failed to connect to server';
+                errorMsg.classList.remove('hidden');
+            }
+        }
+
+        function copyToClipboard() {
+            const shortUrlInput = document.getElementById('shortUrl');
+            const copyMsg = document.getElementById('copyMsg');
+
+            shortUrlInput.select();
+            navigator.clipboard.writeText(shortUrlInput.value).then(() => {
+                copyMsg.classList.remove('hidden');
+                setTimeout(() => {
+                    copyMsg.classList.add('hidden');
+                }, 3000);
+            });
+        }
+
+        async function loadDashboard() {
+            try {
+                // Load stats
+                const statsResponse = await fetch(`${API_BASE}/api/stats`);
+                const stats = await statsResponse.json();
+
+                document.getElementById('totalUrls').textContent = stats.totalUrls;
+                document.getElementById('totalClicks').textContent = stats.totalClicks;
+                document.getElementById('avgClicks').textContent = 
+                    stats.totalUrls > 0 ? (stats.totalClicks / stats.totalUrls).toFixed(1) : 0;
+
+                // Load all URLs
+                const urlsResponse = await fetch(`${API_BASE}/api/urls`);
+                const urls = await urlsResponse.json();
+
+                const tbody = document.getElementById('urlsTableBody');
+                
+                if (urls.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-gray-500">No URLs yet</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = urls.map(url => `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="py-3 px-4 text-sm text-gray-700 max-w-xs truncate" title="${url.originalUrl}">
+                            ${url.originalUrl}
+                        </td>
+                        <td class="py-3 px-4 text-sm text-indigo-600 font-mono">${url.shortCode}</td>
+                        <td class="py-3 px-4 text-sm">
+                            <span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-semibold">
+                                ${url.clicks}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-sm text-gray-600">${new Date(url.createdAt).toLocaleDateString()}</td>
+                        <td class="py-3 px-4">
+                            <button onclick="deleteUrl('${url._id}')" class="text-red-600 hover:text-red-800 text-sm font-semibold">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load dashboard:', error);
+            }
+        }
+
+        async function deleteUrl(id) {
+            if (!confirm('Are you sure you want to delete this URL?')) return;
+
+            try {
+                await fetch(`${API_BASE}/api/urls/${id}`, {
+                    method: 'DELETE'
+                });
+                loadDashboard();
+            } catch (error) {
+                console.error('Failed to delete URL:', error);
+            }
+        }
+
+        function showDashboard() {
+            document.getElementById('mainContent').classList.add('hidden');
+            document.getElementById('dashboardContent').classList.remove('hidden');
+            loadDashboard();
+        }
+
+        function showMain() {
+            document.getElementById('dashboardContent').classList.add('hidden');
+            document.getElementById('mainContent').classList.remove('hidden');
+        }
+
+        document.getElementById('longUrl').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                shortenUrl();
+            }
+        });
+    </script>
+</body>
+</html>
